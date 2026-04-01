@@ -19,6 +19,10 @@ AuthCreds = Annotated[HTTPAuthorizationCredentials, Depends(security)]
 
 def get_current_username(credentials: AuthCreds) -> str:
     settings = get_settings()
+    # temp solutions antill client auth is implemented
+    if settings.debug_mode:
+        return "debug_user"
+        
     client_id = settings.google_oauth_client_id
 
     if not client_id:
