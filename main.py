@@ -2,27 +2,65 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from google.auth.transport import requests
+from google.oauth2 import id_token
 from model.api.models import PostCreate, PostResponse, PostUpdate
+from config.config import get_settings
 from services.firestore import PostRepository
 
 app = FastAPI(title="Posts API")
 
 # Simple Bearer auth for demo purposes.
-# Send: Authorization: Bearer <username>
+# Send: Authorization: Bearer <google_id_token>
 security = HTTPBearer()
 
 AuthCreds = Annotated[HTTPAuthorizationCredentials, Depends(security)]
 
 
 def get_current_username(credentials: AuthCreds) -> str:
-    token = credentials.credentials.strip()
-    if not token:
+    settings = get_settings()
+    client_id = settings.google_oauth_client_id
+
+    if not client_id:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Server auth configuration missing",
+        )
+
+    raw_token = credentials.credentials.strip()
+    if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
         )
-    # Demo-only: token value itself is the username
-    return token
+
+    try:
+        token_payload = id_token.verify_oauth2_token(
+            raw_token,
+            requests.Request(),
+            client_id,
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Google token",
+        )
+
+    issuer = token_payload.get("iss")
+    if issuer not in {"accounts.google.com", "https://accounts.google.com"}:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token issuer",
+        )
+
+    email = token_payload.get("email")
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google token does not include email",
+        )
+
+    return email
 
 
 @app.post("/posts", response_model=PostResponse, status_code=status.HTTP_201_CREATED)

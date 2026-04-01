@@ -17,6 +17,8 @@ class Settings:
 def get_settings() -> Settings:
     return Settings(
         google_cloud_project=os.getenv("GOOGLE_CLOUD_PROJECT", "crystalloids-candidates"),
+        google_oauth_client_id=os.getenv("GOOGLE_OAUTH_CLIENT_ID",),
+        google_oauth_client_secret=os.getenv("GOOGLE_OAUTH_CLIENT_SECRET",),
         firestore_collection=os.getenv("FIRESTORE_COLLECTION", "posts"),
         firestore_metadata_collection=os.getenv("FIRESTORE_METADATA_COLLECTION", "_metadata"),
         firestore_post_counter_document=os.getenv("FIRESTORE_POST_COUNTER_DOCUMENT", "post_counter"),

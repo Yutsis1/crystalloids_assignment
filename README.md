@@ -15,8 +15,24 @@ This service stores posts in Google Firestore and is ready to run locally or on 
 5. Optionally set these environment variables:
 
 	- `GOOGLE_CLOUD_PROJECT` if the project cannot be inferred automatically
+	- `GOOGLE_OAUTH_CLIENT_ID` to enable Google OAuth token verification
 	- `FIRESTORE_COLLECTION` to override the default `posts` collection
 	- `FIRESTORE_METADATA_COLLECTION` to override the default `_metadata` collection used for the post ID counter
+
+## Google OAuth authentication
+
+Protected endpoints require a Google ID token in the Authorization header.
+
+1. Create an OAuth 2.0 Client ID in Google Cloud Console (Web application).
+2. Set `GOOGLE_OAUTH_CLIENT_ID` to that client ID in your environment.
+3. From your frontend, sign in with Google and obtain the ID token.
+4. Send requests with:
+
+```bash
+Authorization: Bearer <google_id_token>
+```
+
+The API validates token signature, audience, issuer, and extracts `email` as the authenticated username.
 
 ## Local run
 
