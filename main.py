@@ -7,6 +7,8 @@ from google.oauth2 import id_token
 from model.api.models import CommentCreate, PostCreate, PostResponse, PostUpdate
 from config.config import get_settings
 from services.firestore import PostRepository
+import jwt
+from jwt.exceptions import PyJWTError
 
 app = FastAPI(title="Posts API")
 
@@ -27,46 +29,30 @@ def get_current_username(credentials: AuthCreds) -> str:
     # temp solutions antill client auth is implemented
     if settings.debug_mode:
         return "debug_user"
-        
-    client_id = settings.google_oauth_client_id
-
-    if not client_id:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Server auth configuration missing",
-        )
 
     raw_token = credentials.credentials.strip()
     if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
+            detail="Missing bearer token",
         )
 
     try:
-        token_payload = id_token.verify_oauth2_token(
+        decoded = jwt.decode(
             raw_token,
-            requests.Request(),
-            client_id,
+            options={"verify_signature": False},
         )
-    except ValueError:
+    except PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired Google token",
+            detail="Invalid bearer token",
         )
 
-    issuer = token_payload.get("iss")
-    if issuer not in {"accounts.google.com", "https://accounts.google.com"}:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token issuer",
-        )
-
-    email = token_payload.get("email")
+    email = decoded.get("email")
     if not email:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Google token does not include email",
+            detail="Token missing email claim",
         )
 
     return email

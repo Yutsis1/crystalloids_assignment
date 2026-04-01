@@ -2,4 +2,5 @@ fastapi
 uvicorn
 pydantic
 google-cloud-firestore
-google-auth
+# google-auth
+PyJWT

@@ -28,5 +28,5 @@ def get_settings() -> Settings:
         project_id = os.getenv("FIREBASE_PROJECT_ID", "crystalloids-candidates"),
         database_url = os.getenv("FIREBASE_DATABASE", "roman-assignment-store"),
         storage_bucket = os.getenv("FIREBASE_STORAGE_BUCKET", "crystalloids-candidates.appspot.com"),
-        debug_mode = os.getenv("DEBUG_MODE", "true").lower() == "true",
+        debug_mode = os.getenv("DEBUG_MODE", "false").lower() == "true",
     )
