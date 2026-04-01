@@ -5,16 +5,19 @@ from typing import Annotated, Any
 from fastapi import Depends, HTTPException, status
 from google.auth.exceptions import DefaultCredentialsError
 from google.cloud import firestore
+from google.cloud import pubsub_v1
 from google.cloud.firestore_v1.base_query import FieldFilter
 from model.api.models import PostCreate
 
 from config.config import get_settings
+from services.pubsub import PostEventsPublisher
 
 
 class FirestorePostRepository:
-    def __init__(self, client: firestore.Client):
+    def __init__(self, client: firestore.Client, events_publisher: PostEventsPublisher):
         settings = get_settings()
         self.client = client
+        self.events_publisher = events_publisher
         self.posts = client.collection(settings.firestore_collection)
         self.counter = client.collection(settings.firestore_metadata_collection).document(
             settings.firestore_post_counter_document
@@ -49,7 +52,7 @@ class FirestorePostRepository:
         post_id = self._next_post_id()
         now = datetime.now(timezone.utc)
         payload = {
-            "id": post_id,
+            "id": int(post_id),
             "title": post.title,
             "content": post.content,
             "username": username,
@@ -57,6 +60,7 @@ class FirestorePostRepository:
             "updated_at": now,
         }
         self.posts.document(str(post_id)).set(payload)
+        self.events_publisher.publish_post_created(payload)
         return payload
 
     def list_posts(self) -> list[dict[str, Any]]:
@@ -115,6 +119,7 @@ class FirestorePostRepository:
         )
 
         refreshed = document.get()
+        self.events_publisher.publish_comment_added(post_id, comment_payload)
         return self._deserialize_post(refreshed)
 
     def delete_post(self, post_id: int) -> dict[str, Any] | None:
@@ -126,6 +131,41 @@ class FirestorePostRepository:
         post = self._deserialize_post(snapshot)
         document.delete()
         return post
+    
+    def like_post(
+            self,
+            post_id: int,
+            username: str,
+    ): 
+        document = self.posts.document(str(post_id))
+        snapshot = document.get()
+        if not snapshot.exists:
+            return None
+
+        current_post = snapshot.to_dict() or {}
+        current_likes = current_post.get("likes", [])
+        if not isinstance(current_likes, list):
+            current_likes = []
+
+        now = datetime.now(timezone.utc)
+        like_payload = {
+            "username": username,
+            "created_at": now,
+        }
+
+        document.set(
+            {
+                "likes": [*current_likes, like_payload],
+                "updated_at": now,
+            },
+            merge=True,
+        )
+
+        refreshed = document.get()
+        # self.events_publisher.publish_like_added(post_id, like_payload)
+        return self._deserialize_post(refreshed)
+
+        
 
 
 @lru_cache
@@ -135,12 +175,22 @@ def _get_post_repository() -> FirestorePostRepository:
         client = firestore.Client(project=settings.google_cloud_project,
                                   database=settings.database_url,
                                   )
+        publisher_client = pubsub_v1.PublisherClient()
+        topic_path_post = publisher_client.topic_path(
+            settings.google_cloud_project,
+            settings.pubsub_post_created_topic,
+        )
     except DefaultCredentialsError as exc:
         raise RuntimeError(
-            "Firestore credentials are not configured. Set GOOGLE_APPLICATION_CREDENTIALS locally or run on Cloud Run with a service account that can access Firestore."
+            "Google Cloud credentials are not configured. Set GOOGLE_APPLICATION_CREDENTIALS locally or run on Cloud Run with a service account that can access Firestore and Pub/Sub."
         ) from exc
 
-    return FirestorePostRepository(client)
+    topic_path_comment = publisher_client.topic_path(
+        settings.google_cloud_project,
+        settings.pubsub_comment_added_topic,
+    )
+    events_publisher = PostEventsPublisher(publisher_client, topic_path_post, topic_path_comment)
+    return FirestorePostRepository(client, events_publisher)
 
 
 def get_post_repository() -> FirestorePostRepository:

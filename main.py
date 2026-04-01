@@ -129,7 +129,7 @@ def add_comment(
     post_id: int,
     comment: CommentCreate,
     repository: PostRepository,
-    username: str = Depends(get_optional_username),
+    username: str = Depends(get_current_username),
 ):
     updated_post = repository.add_comment(post_id, username, comment.content)
     if not updated_post:
@@ -197,3 +197,17 @@ def delete_post(
 
     deleted_post = repository.delete_post(post_id)
     return {"message": "Post deleted successfully", "post": deleted_post}
+
+@app.patch("/posts/{post_id}/like", response_model=PostResponse)
+def like_post(
+    post_id: int,
+    repository: PostRepository,
+    username: str = Depends(get_current_username),
+):
+    updated_post = repository.like_post(post_id, username)
+    if not updated_post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found",
+        )
+    return updated_post

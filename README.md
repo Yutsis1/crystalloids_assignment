@@ -7,17 +7,27 @@ This service stores posts in Google Firestore and is ready to run locally or on 
 1. Create or reuse a Google Cloud project.
 2. Enable the Firestore API and create a Firestore database in Native mode.
 3. For Cloud Run, use a service account with at least the `Cloud Datastore User` role.
-4. For local development, authenticate with one of these options:
+4. To publish post-created events, grant the same service account the `Pub/Sub Publisher` role.
+5. For local development, authenticate with one of these options:
 
 	- `gcloud auth application-default login`
 	- Set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account JSON file path
 
-5. Optionally set these environment variables:
+6. Optionally set these environment variables:
 
 	- `GOOGLE_CLOUD_PROJECT` if the project cannot be inferred automatically
 	- `GOOGLE_OAUTH_CLIENT_ID` to enable Google OAuth token verification
 	- `FIRESTORE_COLLECTION` to override the default `posts` collection
 	- `FIRESTORE_METADATA_COLLECTION` to override the default `_metadata` collection used for the post ID counter
+	- `PUBSUB_POST_CREATED_TOPIC` to override the default post-created Pub/Sub topic (`post-created`)
+
+## Pub/Sub post-created event
+
+When a post is created through `POST /posts`, the API publishes a Pub/Sub event with:
+
+- `event_type`: `post.created`
+- `occurred_at`: event timestamp
+- `post`: created post payload (`id`, `title`, `content`, `username`, `created_at`, `updated_at`)
 
 ## Google OAuth authentication
 
