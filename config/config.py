@@ -16,7 +16,7 @@ class Settings:
 @lru_cache
 def get_settings() -> Settings:
     return Settings(
-        google_cloud_project=os.getenv("GOOGLE_CLOUD_PROJECT"),
+        google_cloud_project=os.getenv("GOOGLE_CLOUD_PROJECT", "crystalloids-candidates"),
         firestore_collection=os.getenv("FIRESTORE_COLLECTION", "posts"),
         firestore_metadata_collection=os.getenv("FIRESTORE_METADATA_COLLECTION", "_metadata"),
         firestore_post_counter_document=os.getenv("FIRESTORE_POST_COUNTER_DOCUMENT", "post_counter"),

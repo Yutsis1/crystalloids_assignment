@@ -103,7 +103,9 @@ class FirestorePostRepository:
 def _get_post_repository() -> FirestorePostRepository:
     settings = get_settings()
     try:
-        client = firestore.Client(project=settings.google_cloud_project)
+        client = firestore.Client(project=settings.google_cloud_project,
+                                  database=settings.database_url,
+                                  )
     except DefaultCredentialsError as exc:
         raise RuntimeError(
             "Firestore credentials are not configured. Set GOOGLE_APPLICATION_CREDENTIALS locally or run on Cloud Run with a service account that can access Firestore."
