@@ -4,7 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.transport import requests
 from google.oauth2 import id_token
-from model.api.models import PostCreate, PostResponse, PostUpdate
+from model.api.models import CommentCreate, PostCreate, PostResponse, PostUpdate
 from config.config import get_settings
 from services.firestore import PostRepository
 
@@ -13,8 +13,13 @@ app = FastAPI(title="Posts API")
 # Simple Bearer auth for demo purposes.
 # Send: Authorization: Bearer <google_id_token>
 security = HTTPBearer()
+optional_security = HTTPBearer(auto_error=False)
 
 AuthCreds = Annotated[HTTPAuthorizationCredentials, Depends(security)]
+OptionalAuthCreds = Annotated[
+    HTTPAuthorizationCredentials | None,
+    Depends(optional_security),
+]
 
 
 def get_current_username(credentials: AuthCreds) -> str:
@@ -67,6 +72,39 @@ def get_current_username(credentials: AuthCreds) -> str:
     return email
 
 
+def get_optional_username(credentials: OptionalAuthCreds) -> str:
+    if credentials is None:
+        return "anon"
+
+    settings = get_settings()
+    client_id = settings.google_oauth_client_id
+    if not client_id:
+        return "anon"
+
+    raw_token = credentials.credentials.strip()
+    if not raw_token:
+        return "anon"
+
+    try:
+        token_payload = id_token.verify_oauth2_token(
+            raw_token,
+            requests.Request(),
+            client_id,
+        )
+    except ValueError:
+        return "anon"
+
+    issuer = token_payload.get("iss")
+    if issuer not in {"accounts.google.com", "https://accounts.google.com"}:
+        return "anon"
+
+    email = token_payload.get("email")
+    if not email:
+        return "anon"
+
+    return email
+
+
 @app.post("/posts", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
 def add_post(
     post: PostCreate,
@@ -98,6 +136,22 @@ def get_posts_by_username(
     repository: PostRepository,
 ):
     return repository.list_posts_by_username(username)
+
+
+@app.patch("/posts/{post_id}/comments", response_model=PostResponse)
+def add_comment(
+    post_id: int,
+    comment: CommentCreate,
+    repository: PostRepository,
+    username: str = Depends(get_optional_username),
+):
+    updated_post = repository.add_comment(post_id, username, comment.content)
+    if not updated_post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found",
+        )
+    return updated_post
 
 
 @app.put("/posts/{post_id}", response_model=PostResponse)

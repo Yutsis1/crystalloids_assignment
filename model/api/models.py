@@ -3,6 +3,16 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
+class CommentCreate(BaseModel):
+    content: str = Field(..., min_length=1)
+
+
+class CommentResponse(BaseModel):
+    username: str
+    content: str
+    created_at: datetime
+
+
 class PostCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     content: str = Field(..., min_length=1)
@@ -18,6 +28,7 @@ class PostResponse(BaseModel):
     title: str
     content: str
     username: str
+    comments: list[CommentResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

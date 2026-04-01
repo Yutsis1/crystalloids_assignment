@@ -88,6 +88,35 @@ class FirestorePostRepository:
         refreshed = document.get()
         return self._deserialize_post(refreshed)
 
+    def add_comment(self, post_id: int, username: str, content: str) -> dict[str, Any] | None:
+        document = self.posts.document(str(post_id))
+        snapshot = document.get()
+        if not snapshot.exists:
+            return None
+
+        current_post = snapshot.to_dict() or {}
+        current_comments = current_post.get("comments", [])
+        if not isinstance(current_comments, list):
+            current_comments = []
+
+        now = datetime.now(timezone.utc)
+        comment_payload = {
+            "username": username,
+            "content": content,
+            "created_at": now,
+        }
+
+        document.set(
+            {
+                "comments": [*current_comments, comment_payload],
+                "updated_at": now,
+            },
+            merge=True,
+        )
+
+        refreshed = document.get()
+        return self._deserialize_post(refreshed)
+
     def delete_post(self, post_id: int) -> dict[str, Any] | None:
         document = self.posts.document(str(post_id))
         snapshot = document.get()
