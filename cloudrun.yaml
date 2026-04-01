@@ -20,3 +20,7 @@ spec:
           env:
             - name: PORT
               value: "8080"
+            - name: FIRESTORE_COLLECTION
+              value: "posts"
+            - name: FIRESTORE_METADATA_COLLECTION
+              value: "_metadata"
